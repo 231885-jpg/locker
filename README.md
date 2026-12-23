@@ -9,6 +9,7 @@
 - 归还确认：开柜并更新借用记录
 - 到期提醒：前端每 30 秒轮询，临近到期或超时在页面显示警告
 - 后台定时检查超时记录（每 5 分钟）
+- 中英文切换
 
 ## 技术栈
 
@@ -49,7 +50,8 @@ locker/
 ├── frontend/
 │   ├── login.html
 │   ├── index.html
-│   └── borrow.html
+│   ├── borrow.html
+│   └── lang.js
 ├── .gitignore
 └── README.md
 ```
