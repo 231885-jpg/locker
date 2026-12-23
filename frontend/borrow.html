@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>申请借用 - 智能储物柜</title>
+  <title data-en="Borrow a Locker - Smart Locker">申请借用 - 智能储物柜</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: #eef3f1; color: #1d2b27; }
     main { max-width: 420px; margin: 0 auto; padding: 24px 16px; }
     h1 { font-size: 24px; margin: 16px 0; }
     a { color: #17694f; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    #lang { width: auto; padding: 6px 12px; background: none; border: 1px solid #17694f; color: #17694f; }
     form { padding: 20px; background: #fff; border-radius: 12px; }
     label { display: block; margin-bottom: 6px; }
     select, button { width: 100%; padding: 12px; font: inherit; border-radius: 8px; }
@@ -20,18 +22,22 @@
 </head>
 <body>
   <main>
-    <a href="/">← 我的借用</a>
-    <h1>申请借用</h1>
+    <div class="top">
+      <a href="/" data-en="← My Loans">← 我的借用</a>
+      <button id="lang" type="button"></button>
+    </div>
+    <h1 data-en="Borrow a Locker">申请借用</h1>
     <form id="form">
-      <label for="locker">柜号</label>
+      <label for="locker" data-en="Locker">柜号</label>
       <select id="locker" required></select>
-      <label for="minutes">借用时长</label>
+      <label for="minutes" data-en="Duration">借用时长</label>
       <select id="minutes" required></select>
-      <button id="submit" type="submit" disabled>确认借用并开柜</button>
+      <button id="submit" type="submit" disabled data-en="Borrow and open">确认借用并开柜</button>
     </form>
     <p id="message" role="status"></p>
   </main>
 
+  <script src="/lang.js"></script>
   <script>
     const locker = document.getElementById("locker");
     const minutes = document.getElementById("minutes");
@@ -39,7 +45,9 @@
     const message = document.getElementById("message");
 
     function durationText(m) {
-      return m >= 60 ? `${m / 60} 小时` : `${m} 分钟`;
+      return m >= 60
+        ? t(`${m / 60} 小时`, `${m / 60} hour${m === 60 ? "" : "s"}`)
+        : t(`${m} 分钟`, `${m} minutes`);
     }
 
     async function load() {
@@ -48,7 +56,10 @@
         if (response.status === 401) { location.href = "/login"; return; }
         const data = await response.json();
         locker.replaceChildren(...data.lockers.map(item => {
-          const option = new Option(`${item.number} 号柜${item.free ? "" : "（已借出）"}`, item.number);
+          const option = new Option(
+            t(`${item.number} 号柜`, `Locker ${item.number}`) +
+              (item.free ? "" : t("（已借出）", " (borrowed)")),
+            item.number);
           option.disabled = !item.free;
           return option;
         }));
@@ -58,9 +69,9 @@
           data.durations.forEach(m => minutes.add(new Option(durationText(m), m)));
         }
         submit.disabled = !free;
-        if (!free && !message.textContent) message.textContent = "柜子都借出去了，请晚点再来。";
+        if (!free && !message.textContent) message.textContent = t("柜子都借出去了，请晚点再来。", "All lockers are taken. Please come back later.");
       } catch {
-        message.textContent = "连不上服务器，请检查网络。";
+        message.textContent = t("连不上服务器，请检查网络。", "Cannot reach the server. Please check your network.");
       }
     }
 
@@ -76,7 +87,7 @@
         const data = await response.json();
         message.textContent = data.message || data.error;
       } catch {
-        message.textContent = "连不上服务器，请再试一次。";
+        message.textContent = t("连不上服务器，请再试一次。", "Cannot reach the server. Please try again.");
       }
       load();
     };

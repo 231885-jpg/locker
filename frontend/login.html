@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>登录 - 智能储物柜</title>
+  <title data-en="Log in - Smart Locker">登录 - 智能储物柜</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
@@ -14,21 +14,25 @@
     input, button { width: 100%; padding: 12px; font: inherit; border-radius: 8px; }
     input { border: 1px solid #83958f; margin-bottom: 16px; }
     button { border: 0; background: #17694f; color: #fff; cursor: pointer; }
+    #lang { display: block; width: auto; margin: 0 0 16px auto; padding: 6px 12px;
+            background: none; border: 1px solid #17694f; color: #17694f; }
     #error { color: #b3261e; margin: 0 0 16px; }
   </style>
 </head>
 <body>
   <main>
-    <h1>智能储物柜</h1>
-    <p id="error" role="alert" hidden>学号格式不对，请输入 5 到 12 位字母或数字。</p>
+    <button id="lang" type="button"></button>
+    <h1 data-en="Smart Locker">智能储物柜</h1>
+    <p id="error" role="alert" hidden data-en="Invalid student ID. Please enter 5 to 12 letters or digits.">学号格式不对，请输入 5 到 12 位字母或数字。</p>
     <form action="/login" method="post">
-      <label for="student_id">学号</label>
+      <label for="student_id" data-en="Student ID">学号</label>
       <input id="student_id" name="student_id" required minlength="5" maxlength="12"
              autocomplete="username" autofocus>
-      <button type="submit">登录</button>
+      <button type="submit" data-en="Log in">登录</button>
     </form>
   </main>
 
+  <script src="/lang.js"></script>
   <script>
     if (new URLSearchParams(location.search).has("error")) {
       document.getElementById("error").hidden = false;

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>我的借用 - 智能储物柜</title>
+  <title data-en="My Loans - Smart Locker">我的借用 - 智能储物柜</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: #eef3f1; color: #1d2b27; }
     header { display: flex; justify-content: space-between; align-items: center; gap: 12px;
              padding: 14px 20px; background: #17694f; color: #fff; }
-    header form { margin: 0; }
+    header form { display: flex; gap: 8px; margin: 0; }
     header button { background: none; border: 1px solid #fff; color: #fff; }
     main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
     h1 { font-size: 24px; margin: 0 0 16px; }
@@ -27,29 +27,30 @@
 </head>
 <body>
   <header>
-    <span>学号 <b id="student"></b></span>
-    <form action="/logout" method="post"><button type="submit">登出</button></form>
+    <span><span data-en="Student ID">学号</span> <b id="student"></b></span>
+    <form action="/logout" method="post"><button id="lang" type="button"></button><button type="submit" data-en="Log out">登出</button></form>
   </header>
 
   <main>
-    <h1>我的借用</h1>
-    <p id="simulated" hidden>模拟模式：没有连上树莓派的 GPIO，柜门不会真的打开。</p>
+    <h1 data-en="My Loans">我的借用</h1>
+    <p id="simulated" hidden data-en="Simulation mode: the Raspberry Pi GPIO is not connected, so the door will not really open.">模拟模式：没有连上树莓派的 GPIO，柜门不会真的打开。</p>
     <p id="message" role="status"></p>
     <div id="loans"></div>
-    <a class="button" href="/borrow">申请借用</a>
+    <a class="button" href="/borrow" data-en="Borrow a locker">申请借用</a>
   </main>
 
+  <script src="/lang.js"></script>
   <script>
     const message = document.getElementById("message");
     const list = document.getElementById("loans");
 
     function describe(loan) {
       const minutes = Math.ceil(Math.abs(loan.seconds_left) / 60);
-      if (loan.state === "overdue") return `⚠️ 已超时 ${minutes} 分钟，请马上归还`;
-      if (loan.state === "soon") return `⏰ 还剩 ${minutes} 分钟，请准备归还`;
+      if (loan.state === "overdue") return t(`⚠️ 已超时 ${minutes} 分钟，请马上归还`, `⚠️ Overdue by ${minutes} min. Please return it now.`);
+      if (loan.state === "soon") return t(`⏰ 还剩 ${minutes} 分钟，请准备归还`, `⏰ ${minutes} min left. Please get ready to return it.`);
       const due = new Date(loan.due_at * 1000)
-        .toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" });
-      return `请在 ${due} 前归还`;
+        .toLocaleString(t("zh-CN", "en-GB"), { dateStyle: "short", timeStyle: "short" });
+      return t(`请在 ${due} 前归还`, `Please return by ${due}`);
     }
 
     function showLoan(loan) {
@@ -58,13 +59,13 @@
 
       const text = document.createElement("div");
       const title = document.createElement("b");
-      title.textContent = `${loan.locker} 号柜`;
+      title.textContent = t(`${loan.locker} 号柜`, `Locker ${loan.locker}`);
       const info = document.createElement("p");
       info.textContent = describe(loan);
       text.append(title, info);
 
       const button = document.createElement("button");
-      button.textContent = "开柜归还";
+      button.textContent = t("开柜归还", "Open and return");
       button.onclick = () => returnLoan(loan.id, button);
 
       card.append(text, button);
@@ -81,12 +82,12 @@
         list.replaceChildren();
         if (data.loans.length === 0) {
           const empty = document.createElement("p");
-          empty.textContent = "现在没有借用中的柜子。";
+          empty.textContent = t("现在没有借用中的柜子。", "You have no active loans.");
           list.append(empty);
         }
         data.loans.forEach(showLoan);
       } catch {
-        message.textContent = "连不上服务器，请检查网络。";
+        message.textContent = t("连不上服务器，请检查网络。", "Cannot reach the server. Please check your network.");
       }
     }
 
@@ -97,7 +98,7 @@
         const data = await response.json();
         message.textContent = data.message || data.error;
       } catch {
-        message.textContent = "连不上服务器，请再试一次。";
+        message.textContent = t("连不上服务器，请再试一次。", "Cannot reach the server. Please try again.");
       }
       refresh();
     }
