@@ -27,6 +27,11 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
+def t(zh, en):
+    """根据网页选的语言（存在 cookie 里），返回中文或英文。"""
+    return en if request.cookies.get("lang") == "en" else zh
+
+
 # ---------- 继电器 ----------
 relays = {}
 try:
@@ -103,7 +108,7 @@ def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         if "student_id" not in session:
-            return jsonify(error="请先登录"), 401
+            return jsonify(error=t("请先登录", "Please log in first")), 401
         return view(*args, **kwargs)
     return wrapper
 
@@ -141,6 +146,11 @@ def borrow_page():
     if "student_id" not in session:
         return redirect("/login")
     return send_from_directory(FRONTEND, "borrow.html")
+
+
+@app.get("/lang.js")
+def lang_js():
+    return send_from_directory(FRONTEND, "lang.js")
 
 
 # ---------- API ----------
@@ -188,9 +198,9 @@ def borrow():
     locker = data.get("locker")
     minutes = data.get("minutes")
     if type(locker) is not int or locker not in LOCKERS:
-        return jsonify(error="没有这个柜子"), 400
+        return jsonify(error=t("没有这个柜子", "This locker does not exist")), 400
     if type(minutes) is not int or minutes not in DURATIONS:
-        return jsonify(error="借用时长不对"), 400
+        return jsonify(error=t("借用时长不对", "Invalid duration")), 400
 
     now = int(time.time())
     try:
@@ -200,10 +210,13 @@ def borrow():
             (session["student_id"], locker, now, now + minutes * 60),
         )
     except sqlite3.IntegrityError:
-        return jsonify(error="这个柜子已经被借走了"), 409
+        return jsonify(error=t("这个柜子已经被借走了", "This locker is already borrowed")), 409
 
     open_locker(locker)
-    return jsonify(message=f"{locker} 号柜已打开，请在 {UNLOCK_SECONDS} 秒内拉开柜门")
+    return jsonify(message=t(
+        f"{locker} 号柜已打开，请在 {UNLOCK_SECONDS} 秒内拉开柜门",
+        f"Locker {locker} is unlocked. Please open the door within {UNLOCK_SECONDS} seconds.",
+    ))
 
 
 @app.post("/api/return/<int:loan_id>")
@@ -216,7 +229,7 @@ def return_loan(loan_id):
         (loan_id, session["student_id"]),
     )
     if not rows or rows[0]["locker"] not in LOCKERS:
-        return jsonify(error="找不到这条借用记录"), 404
+        return jsonify(error=t("找不到这条借用记录", "Loan not found")), 404
 
     locker = rows[0]["locker"]
     open_locker(locker)
@@ -224,7 +237,10 @@ def return_loan(loan_id):
         "UPDATE loans SET returned_at = ?, status = 'returned' WHERE id = ?",
         (int(time.time()), loan_id),
     )
-    return jsonify(message=f"{locker} 号柜已打开，请放回物品并关好柜门")
+    return jsonify(message=t(
+        f"{locker} 号柜已打开，请放回物品并关好柜门",
+        f"Locker {locker} is unlocked. Please put the item back and close the door.",
+    ))
 
 
 if __name__ == "__main__":
