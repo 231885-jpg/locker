@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>申请借用 - 智能储物柜</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #eef3f1; color: #1d2b27; }
+    main { max-width: 420px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 24px; margin: 16px 0; }
+    a { color: #17694f; }
+    form { padding: 20px; background: #fff; border-radius: 12px; }
+    label { display: block; margin-bottom: 6px; }
+    select, button { width: 100%; padding: 12px; font: inherit; border-radius: 8px; }
+    select { border: 1px solid #83958f; margin-bottom: 16px; background: #fff; color: inherit; }
+    button { border: 0; background: #17694f; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">← 我的借用</a>
+    <h1>申请借用</h1>
+    <form id="form">
+      <label for="locker">柜号</label>
+      <select id="locker" required></select>
+      <label for="minutes">借用时长</label>
+      <select id="minutes" required></select>
+      <button id="submit" type="submit" disabled>确认借用并开柜</button>
+    </form>
+    <p id="message" role="status"></p>
+  </main>
+
+  <script>
+    const locker = document.getElementById("locker");
+    const minutes = document.getElementById("minutes");
+    const submit = document.getElementById("submit");
+    const message = document.getElementById("message");
+
+    function durationText(m) {
+      return m >= 60 ? `${m / 60} 小时` : `${m} 分钟`;
+    }
+
+    async function load() {
+      try {
+        const response = await fetch("/api/status");
+        if (response.status === 401) { location.href = "/login"; return; }
+        const data = await response.json();
+        locker.replaceChildren(...data.lockers.map(item => {
+          const option = new Option(`${item.number} 号柜${item.free ? "" : "（已借出）"}`, item.number);
+          option.disabled = !item.free;
+          return option;
+        }));
+        const free = data.lockers.find(item => item.free);
+        if (free) locker.value = free.number;
+        if (!minutes.length) {
+          data.durations.forEach(m => minutes.add(new Option(durationText(m), m)));
+        }
+        submit.disabled = !free;
+        if (!free && !message.textContent) message.textContent = "柜子都借出去了，请晚点再来。";
+      } catch {
+        message.textContent = "连不上服务器，请检查网络。";
+      }
+    }
+
+    document.getElementById("form").onsubmit = async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      try {
+        const response = await fetch("/api/borrow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ locker: Number(locker.value), minutes: Number(minutes.value) })
+        });
+        const data = await response.json();
+        message.textContent = data.message || data.error;
+      } catch {
+        message.textContent = "连不上服务器，请再试一次。";
+      }
+      load();
+    };
+
+    load();
+  </script>
+</body>
+</html>

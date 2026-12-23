@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的借用 - 智能储物柜</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #eef3f1; color: #1d2b27; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+             padding: 14px 20px; background: #17694f; color: #fff; }
+    header form { margin: 0; }
+    header button { background: none; border: 1px solid #fff; color: #fff; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 24px; margin: 0 0 16px; }
+    button, .button { display: inline-block; padding: 10px 18px; border: 0; border-radius: 8px;
+                      font: inherit; background: #17694f; color: #fff; text-decoration: none; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    .loan { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 16px; margin-bottom: 12px; background: #fff; border-radius: 12px; }
+    .loan p { margin: 4px 0 0; }
+    .loan.soon { background: #fff3d1; }
+    .loan.overdue { background: #fbdedb; }
+    .loan button { flex-shrink: 0; }
+    #message { min-height: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span>学号 <b id="student"></b></span>
+    <form action="/logout" method="post"><button type="submit">登出</button></form>
+  </header>
+
+  <main>
+    <h1>我的借用</h1>
+    <p id="simulated" hidden>模拟模式：没有连上树莓派的 GPIO，柜门不会真的打开。</p>
+    <p id="message" role="status"></p>
+    <div id="loans"></div>
+    <a class="button" href="/borrow">申请借用</a>
+  </main>
+
+  <script>
+    const message = document.getElementById("message");
+    const list = document.getElementById("loans");
+
+    function describe(loan) {
+      const minutes = Math.ceil(Math.abs(loan.seconds_left) / 60);
+      if (loan.state === "overdue") return `⚠️ 已超时 ${minutes} 分钟，请马上归还`;
+      if (loan.state === "soon") return `⏰ 还剩 ${minutes} 分钟，请准备归还`;
+      const due = new Date(loan.due_at * 1000)
+        .toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" });
+      return `请在 ${due} 前归还`;
+    }
+
+    function showLoan(loan) {
+      const card = document.createElement("div");
+      card.className = "loan " + loan.state;
+
+      const text = document.createElement("div");
+      const title = document.createElement("b");
+      title.textContent = `${loan.locker} 号柜`;
+      const info = document.createElement("p");
+      info.textContent = describe(loan);
+      text.append(title, info);
+
+      const button = document.createElement("button");
+      button.textContent = "开柜归还";
+      button.onclick = () => returnLoan(loan.id, button);
+
+      card.append(text, button);
+      list.append(card);
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch("/api/status");
+        if (response.status === 401) { location.href = "/login"; return; }
+        const data = await response.json();
+        document.getElementById("student").textContent = data.student_id;
+        document.getElementById("simulated").hidden = !data.simulated;
+        list.replaceChildren();
+        if (data.loans.length === 0) {
+          const empty = document.createElement("p");
+          empty.textContent = "现在没有借用中的柜子。";
+          list.append(empty);
+        }
+        data.loans.forEach(showLoan);
+      } catch {
+        message.textContent = "连不上服务器，请检查网络。";
+      }
+    }
+
+    async function returnLoan(id, button) {
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/return/${id}`, { method: "POST" });
+        const data = await response.json();
+        message.textContent = data.message || data.error;
+      } catch {
+        message.textContent = "连不上服务器，请再试一次。";
+      }
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 30000);   // 每 30 秒检查一次有没有快到期
+  </script>
+</body>
+</html>
